@@ -1,8 +1,0 @@
-# Caddy 自動向 Let's Encrypt 申請 HTTPS 憑證（OpenRouter 登入的回呼網址必須是 https）。
-# Shiny 用 WebSocket，reverse_proxy 會自動轉送。
-{$SITE_DOMAIN} {
-	reverse_proxy frontend:3838
-	# 網址不公開：請搜尋引擎不要收錄
-	header X-Robots-Tag "noindex, nofollow"
-	header -Server
-}

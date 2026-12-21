@@ -48,7 +48,7 @@ class Settings:
     EMBEDDING_MODEL: str = os.getenv("EMBEDDING_MODEL", "openai/text-embedding-3-small")
 
     # --- 總結報告 PDF 的中文字型（orchestrator/report.py）---
-    # REPORT_FONT_INDEX：.ttc 裡第幾個字型（從 0 起）。微軟正黑體取 0；Docker 主機的 NotoSansCJK-Regular.ttc
+    # REPORT_FONT_INDEX：.ttc 裡第幾個字型（從 0 起）。微軟正黑體取 0；Linux（Colab）的 NotoSansCJK-Regular.ttc
     # 依序是日、韓、簡中、繁中，取 3（繁體中文）
     REPORT_FONT_PATH: str = os.getenv("REPORT_FONT_PATH", "C:/Windows/Fonts/msjh.ttc")
     REPORT_FONT_INDEX: int = int(os.getenv("REPORT_FONT_INDEX", "0"))
