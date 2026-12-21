@@ -1,0 +1,17 @@
+# 建置映像檔時不送進去的檔案：金鑰、論文文件、法規 wiki（執行時才從主機掛進來）、執行紀錄
+.env
+**/.env
+.Renviron
+**/.Renviron
+.git
+docs
+CLAUDE.md
+data/law_wiki
+data/raw
+outputs
+eval
+法規
+backend/tools/爬蟲
+.superpowers
+**/__pycache__
+*.duckdb

@@ -1,0 +1,25 @@
+# 全部釘死版本 -- llm.py 的 _CircuitBreakerModel
+# 繼承 pydantic-ai 的 WrapperModel、依賴 Model 類別的公開介面，沒有版本號的話
+# 一次 pip install -U 就可能讓後端在 import 時直接壞掉，且不會有清楚的錯誤
+# 訊息。
+fastapi==0.139.0
+python-dotenv==1.2.2
+uvicorn[standard]==0.51.0
+pydantic==2.13.4
+pydantic-ai==2.10.0
+# pydantic-ai 自動帶入的用量解析套件；0.1.x 多了 output_reasoning_tokens 欄位，pydantic-ai 2.10.0 不認得，
+# 解析失敗時 OpenAI 相容模型（GPT、OpenRouter）的 token 數會變成 0，所以釘在 0.0.73
+genai-prices==0.0.73
+openai==2.45.0
+openpyxl==3.1.5
+psycopg[binary]==3.3.6
+psycopg-pool==3.3.3
+langgraph==1.2.14
+# 正式環境的工單存檔（orchestrator/graph.py 的 postgres_checkpointer，存 PostgreSQL langgraph schema）
+langgraph-checkpoint-postgres==3.1.2
+# 單元測試用（eval/tests/test_api.py 以 httpx.ASGITransport 呼叫窗口，不啟動伺服器）
+httpx==0.28.1
+# 總結報告 PDF（orchestrator/report.py；fonttools、pillow 是 fpdf2 的相依套件）
+fpdf2==2.9.0
+fonttools==4.69.1
+pillow==12.3.0

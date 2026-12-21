@@ -1,0 +1,47 @@
+# 機密設定（API 金鑰、密碼）
+.env
+.Renviron
+
+# Python 自動產生的暫存檔
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# R 的個人紀錄
+.Rhistory
+.RData
+.Rproj.user/
+
+# 大型原始資料與資料庫檔（不進版本控制）
+data/raw/
+data/processed/
+data/廢棄物申報資料/
+*.duckdb
+*.duckdb.wal
+
+# 每次執行的輸出結果
+outputs/runs/
+
+# 編輯器與系統檔
+.vscode/
+.DS_Store
+Thumbs.db
+graphify-out/
+
+# 法規 wiki 的建置程式（只在本機重建 wiki 時用）
+data/law_wiki/_build/
+
+# 不公開（公開的 GitHub repo 不放；檔案留在本機）
+# 論文規劃、建置紀錄、文獻回顧、實作計畫：論文用的文件
+docs/
+# 給 Claude 的工作規則（內含論文規劃）
+CLAUDE.md
+# 法規 wiki：不公開，部署時另外傳到主機（LAW_WIKI_DIR）
+data/law_wiki/
+# 論文時期的 IWMS 資料處理程式（已移除，防止誤加）
+db_setup/iwms/
+# 本機的工作檔
+backend/tools/爬蟲/
+法規/
+.superpowers/
