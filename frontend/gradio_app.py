@@ -9,8 +9,10 @@
 執行：python frontend/gradio_app.py（BACKEND_URL 預設 http://localhost:8000）
 """
 import json
+import logging
 import os
 import tempfile
+from contextlib import aclosing
 from datetime import date
 from pathlib import Path
 
@@ -98,12 +100,13 @@ class Controller:
         self.say(text, role="user")
         yield
         status = self.status
-        if status == "ready":
-            async for _ in self._call("/api/pipeline/run", {**self.form, "question": text}):
-                yield
-        elif status == "waiting_user":
-            async for _ in self._call(f"/api/pipeline/runs/{self.run_id}/input", {"text": text}):
-                yield
+        if status in ("ready", "waiting_user"):
+            path, body = (("/api/pipeline/run", {**self.form, "question": text}) if status == "ready"
+                          else (f"/api/pipeline/runs/{self.run_id}/input", {"text": text}))
+            # aclosing：畫面中途取消（例如瀏覽器斷線）時也會結束 _call，讓它把狀態從 running 還原
+            async with aclosing(self._call(path, body)) as events:
+                async for _ in events:
+                    yield
         elif status == "running":
             self.say("系統正在處理上一個步驟，請稍候。")
         elif status == "idle":
@@ -114,8 +117,21 @@ class Controller:
 
     async def _call(self, path: str, body: dict):
         # 檢查狀態到這裡之間沒有 await，同一個分頁不會同時送出兩個請求
-        previous = self.status
         self.status = "running"
+        try:
+            async with aclosing(self._call_backend(path, body)) as events:
+                async for _ in events:
+                    yield
+        except Exception as e:
+            # 非預期的錯誤（例如成果格式不對）：說明原因，不讓這個分頁卡在處理中
+            logging.exception("gradio frontend: backend call failed (%s)", path)
+            self.say("系統處理發生錯誤： " + (str(e) or type(e).__name__))
+        finally:
+            # 沒拿到結果（出錯、被取消）時同 Shiny：還沒有工單回到 ready，否則繼續等回答
+            if self.status == "running":
+                self.status = "ready" if self.run_id is None else "waiting_user"
+
+    async def _call_backend(self, path: str, body: dict):
         final = None
         try:
             async with self._client(3600) as c, c.stream("POST", path, json=body) as resp:
@@ -123,28 +139,32 @@ class Controller:
                     await resp.aread()
                     raise BackendError(_detail(resp))
                 event = data = None
-                async for line in resp.aiter_lines():
-                    if line.startswith("event: "):
-                        event = line[7:]
-                    elif line.startswith("data: "):
-                        data = line[6:]
-                    elif line == "" and event:
-                        if event == "done":
-                            break
-                        try:
-                            payload = json.loads(data or "{}")
-                        except ValueError:
-                            payload = None
-                        if payload is not None:
-                            if event == "final":
-                                final = payload
-                            else:
-                                self._on_event(event, payload)
-                                yield
-                        event = data = None
+                try:
+                    async for line in resp.aiter_lines():
+                        if line.startswith("event: "):
+                            event = line[7:]
+                        elif line.startswith("data: "):
+                            data = line[6:]
+                        elif line == "" and event:
+                            if event == "done":
+                                break
+                            try:
+                                payload = json.loads(data or "{}")
+                            except ValueError:
+                                payload = None
+                            if payload is not None:
+                                if event == "final":
+                                    final = payload
+                                else:
+                                    self._on_event(event, payload)
+                                    yield
+                            event = data = None
+                except httpx.HTTPError:
+                    # 同 Shiny：讀取中斷視為串流結束，已收到的 final 照常處理
+                    logging.warning("gradio frontend: stream interrupted (%s)", path)
         except (BackendError, httpx.HTTPError) as e:
-            self.say("系統處理發生錯誤：" + (str(e) or type(e).__name__))
-            self.status = "ready" if self.run_id is None else previous
+            # 連不上或後端回錯誤（R 的 paste() 在冒號後加空格，文字保持一致）
+            self.say("系統處理發生錯誤： " + (str(e) or type(e).__name__))
             return
         async for _ in self._finish(final):
             yield
@@ -179,7 +199,7 @@ class Controller:
         if first and res.get("scenario") is not None:
             self.say(f"判斷情境：{SCENARIO_TEXT.get(str(res['scenario']), '')}（{res.get('route_reason') or ''}）")
         if self.status == "failed":
-            self.say("系統處理發生錯誤：" + (final.get("error") or "未知錯誤"))
+            self.say("系統處理發生錯誤： " + (final.get("error") or "未知錯誤"))
         elif self.status == "completed":
             self.progress_text = "流程完成"
             if res.get("errors"):
@@ -227,10 +247,11 @@ def build_app(backend_url: str = BACKEND_URL, transport: httpx.AsyncBaseTranspor
         if notice:
             (gr.Warning if notice[0] == "warning" else gr.Info)(notice[1])
 
-    def view(ctl: Controller):
-        """依目前狀態更新畫面：對話框、進度文字、輸入框提示、報告按鈕。"""
-        return (list(ctl.history), ctl.progress_text,
-                gr.update(placeholder="請輸入回應" if ctl.status != "idle" else "請先在左側選好廢棄物與製程，按「開始」"),
+    def view(ctl: Controller, clear: bool = False):
+        """依目前狀態更新畫面：對話框、進度文字、輸入框（clear＝清空剛送出的文字）、報告按鈕。"""
+        placeholder = "請輸入回應" if ctl.status != "idle" else "請先在左側選好廢棄物與製程，按「開始」"
+        box_update = gr.update(placeholder=placeholder, value="") if clear else gr.update(placeholder=placeholder)
+        return (list(ctl.history), ctl.progress_text, box_update,
                 gr.update(visible=ctl.report_state == "ready"), gr.update(visible=ctl.report_state == "failed"))
 
     with gr.Blocks(title="產業共生機會辨識") as demo:
@@ -259,7 +280,7 @@ def build_app(backend_url: str = BACKEND_URL, transport: httpx.AsyncBaseTranspor
                 try:
                     updates.append(gr.update(choices=await ctl.codes(kind), value=None))
                 except BackendError as e:
-                    gr.Warning(f"無法讀取代碼清單：{e}")
+                    gr.Warning(f"無法讀取代碼清單： {e}")
                     updates.append(gr.update(choices=[]))
             return updates
 
@@ -275,10 +296,13 @@ def build_app(backend_url: str = BACKEND_URL, transport: httpx.AsyncBaseTranspor
         async def on_send(text, request: gr.Request):
             ctl = ctl_for(request)
             if not (text or "").strip():
-                yield (*view(ctl), gr.update())
+                yield view(ctl)
                 return
+            first = True
+            # 只在第一次更新時清空輸入框：之後的進度更新不能蓋掉使用者正在打的字
             async for _ in ctl.send(text.strip()):
-                yield (*view(ctl), "")
+                yield view(ctl, clear=first)
+                first = False
 
         async def on_retry(request: gr.Request):
             ctl = ctl_for(request)
@@ -291,15 +315,16 @@ def build_app(backend_url: str = BACKEND_URL, transport: httpx.AsyncBaseTranspor
                 path = await ctl.download_pdf(Path(tempfile.mkdtemp()))
             except BackendError as e:
                 # 下載失敗時說明原因（例如後端找不到中文字型回 503）
-                gr.Warning(f"無法下載 PDF：{e}", duration=8)
+                gr.Warning(f"無法下載 PDF： {e}", duration=8)
                 return gr.update(visible=False)
             return gr.update(value=str(path), visible=True)
 
         demo.load(load_codes, outputs=[waste, industry, process])
         user_role.change(on_role, user_role, [industry, process])
         start_btn.click(on_start, [user_id, user_role, waste, industry, process], outputs)
-        # 處理中又送出時要立刻回「請稍候」，不能排隊等前一個請求跑完
-        box.submit(on_send, box, [*outputs, box], concurrency_limit=None)
+        # 處理中又送出時要立刻回「請稍候」：trigger_mode="multiple" 讓前端不丟掉第二次送出，
+        # concurrency_limit=None 讓它不必排隊等前一個請求跑完；處理中的轉圈只蓋在對話框上
+        box.submit(on_send, box, outputs, concurrency_limit=None, trigger_mode="multiple", show_progress_on=[chat])
         retry_btn.click(on_retry, None, outputs)
         pdf_btn.click(on_pdf, None, pdf_file)
     return demo
