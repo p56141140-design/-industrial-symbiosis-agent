@@ -43,9 +43,14 @@ class ProgressTests(unittest.IsolatedAsyncioTestCase):
         g.add_edge(START, "n")
         g.add_edge("n", END)
         events = [e async for e in g.compile().astream({}, stream_mode="custom")]
-        self.assertEqual(events[0], {"station": "m3", "kind": "start", "text": "目前進行技術篩選"})
+        self.assertEqual(events[0], {"station": "m3", "kind": "start", "text": "目前進行技術篩選（約需數分鐘，請稍候）"})
         self.assertEqual(sorted(e["text"] for e in events[1:]), ["子任務 1", "子任務 2"])
         self.assertTrue(all(e["kind"] == "step" and e["station"] == "m3" for e in events[1:]))
+
+    def test_wait_hints(self):
+        # 費時的站在「目前進行」後面提示要等多久；① 是對話本身、很快，不加
+        self.assertEqual(set(progress.WAIT_HINTS), {"m3", "m4", "m6"})
+        self.assertTrue(all(v == "（約需數分鐘，請稍候）" for v in progress.WAIT_HINTS.values()))
 
     def test_running_labels(self):
         self.assertEqual(progress.RUNNING_LABELS,

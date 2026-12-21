@@ -13,6 +13,9 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 
 RUNNING_LABELS = {"m1": "需求訪談", "m3": "技術篩選", "m4": "法規風險確認", "m6": "來源確認"}
+# 費時的站（多個 agent、上網搜尋、讀全文）一站要數分鐘，畫面又沒有其他變化，先講明要等，免得使用者以為當掉；
+# ① 是對話本身、很快，不加
+WAIT_HINTS = {"m3": "（約需數分鐘，請稍候）", "m4": "（約需數分鐘，請稍候）", "m6": "（約需數分鐘，請稍候）"}
 
 _current: ContextVar[tuple[str, Callable[[dict], None]] | None] = ContextVar("progress_writer", default=None)
 
@@ -31,7 +34,7 @@ def bind(station: str) -> Iterator[None]:
     writer = _writer()
     token = _current.set((station, writer) if writer else None)
     try:
-        _send({"station": station, "kind": "start", "text": f"目前進行{RUNNING_LABELS.get(station, station)}"})
+        _send({"station": station, "kind": "start", "text": f"目前進行{RUNNING_LABELS.get(station, station)}{WAIT_HINTS.get(station, '')}"})
         yield
     finally:
         _current.reset(token)

@@ -113,9 +113,9 @@ class StartRunTests(ApiTestCase):
     async def test_status_events_and_station_results(self):
         events, _ = await self.run_to_end()
         starts = [e["text"] for name, e in events if name == "status" and e["kind"] == "start"]
-        self.assertIn("目前進行技術篩選", starts)
-        self.assertIn("目前進行法規風險確認", starts)
-        self.assertLess(starts.index("目前進行技術篩選"), starts.index("目前進行法規風險確認"))
+        self.assertIn("目前進行技術篩選（約需數分鐘，請稍候）", starts)
+        self.assertIn("目前進行法規風險確認（約需數分鐘，請稍候）", starts)
+        self.assertLess(starts.index("目前進行技術篩選（約需數分鐘，請稍候）"), starts.index("目前進行法規風險確認（約需數分鐘，請稍候）"))
         steps = [e["text"] for name, e in events if name == "status" and e["kind"] == "step"]
         self.assertIn("整理廢棄物資料", steps)
         progress = {e["station"]: e for name, e in events if name == "progress"}
@@ -127,7 +127,7 @@ class StartRunTests(ApiTestCase):
         self.assertIsNone(progress["route"]["result"])
         # 每站「目前進行」在該站完成之前送出
         order = [(name, e.get("text") or e.get("station")) for name, e in events if name in ("status", "progress")]
-        self.assertLess(order.index(("status", "目前進行技術篩選")), order.index(("progress", "m3")))
+        self.assertLess(order.index(("status", "目前進行技術篩選（約需數分鐘，請稍候）")), order.index(("progress", "m3")))
 
     async def test_clarify_sends_m4_progress_once_after_recheck(self):
         from pydantic_ai.models.function import FunctionModel
