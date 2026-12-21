@@ -2,7 +2,7 @@
 
 以 Agentic AI 協助辨識產業共生（工業廢棄物再利用）機會：業者在對話框描述想做的事，系統依情境依序訪談需求、提出可行的再利用技術、檢查法規風險，並確認每項結論都有可查證的來源，最後產生可下載 PDF 的總結報告。
 
-- 前端：R Shiny（對話介面）
+- 前端：Gradio（Colab 版的網頁介面）；另有 R Shiny 版（本機用）
 - 後端：Python／FastAPI＋LangGraph（固定流程）＋pydantic-ai（各 agent）
 - 資料庫：PostgreSQL＋pgvector（流程存檔、網頁全文快取）
 - LLM：全部經 OpenRouter 呼叫；網路搜尋用 Tavily
@@ -27,19 +27,22 @@
 
 設計原則：流程走到哪一站由程式決定，不讓 LLM 決定；數字只來自程式計算；每項結論的來源由程式比對搜尋紀錄補上，不讓 LLM 自己寫出處。
 
-## 使用者自帶金鑰
+## 在 Google Colab 執行（建議）
 
-部署在網路上時，主機不放任何 API 金鑰，費用由使用者自己的帳號支付：
+用 Colab 打開 [`colab/run_in_colab.ipynb`](colab/run_in_colab.ipynb)，由上到下依序執行即可：筆記本會下載程式碼、安裝 PostgreSQL＋pgvector 與中文字型、連接 Google Drive 上的法規 wiki、啟動後端，最後在筆記本裡顯示網頁介面。
 
-- **OpenRouter**：在側欄按「用 OpenRouter 登入」，到 OpenRouter 網站同意後回到本系統（OAuth PKCE），系統取得一把只屬於您、預設一天後失效的金鑰；您可以隨時在 OpenRouter 的 Keys 頁面收回
-- **Tavily**：在側欄貼上您的 Tavily 金鑰（網路搜尋用）
+需要準備：
+- **OpenRouter 金鑰**與 **Tavily 金鑰**：費用由您自己的帳號支付；在筆記本裡以隱藏輸入貼上，不會顯示也不會存檔
+- **法規 wiki**：取得分享的 Google Drive 資料夾 `law_wiki` 後，「新增捷徑」到「我的雲端硬碟」
 
-兩把金鑰只存在這次連線的伺服器記憶體，每次呼叫後端時隨請求帶上；後端只在這次請求期間使用（`backend/core/user_keys.py`），不寫進流程存檔、執行紀錄或 log。
+網頁介面預設不產生公開網址（拿到網址的人都能使用、花的是您的金鑰），需要時把筆記本最後一格的 `SHARE` 改成 `True`。
 
 ## 資料夾
 
 ```
-frontend/app.R, www/oauth.js     R Shiny 前端；OpenRouter 登入
+frontend/gradio_app.py           Gradio 前端（Colab 版）；gradio_render.py 是每站成果的顯示格式
+frontend/app.R, www/oauth.js     R Shiny 前端（本機用；功能與 Gradio 版相同）與 OpenRouter 登入
+colab/run_in_colab.ipynb         Colab 筆記本
 backend/main.py                  後端啟動
 backend/orchestrator/            API（唯一窗口）、LangGraph 流程、route agent、總結報告
 backend/modules/m1_requirement/  ① 需求訪談
@@ -52,12 +55,11 @@ data/代碼.xlsx                   廢棄物、行業別、製程別代碼表
 data/再利用案例.xlsx             ③ 參考的再利用案例
 db_setup/                        建立 PostgreSQL 資料表
 eval/tests/                      單元測試（不呼叫 LLM、不連網）
-deploy/                          Docker Compose 部署
 ```
 
 ## 法規 wiki（不在本 repo，需自備）
 
-④ 查閱的法規 wiki 沒有放在 repo 裡。請自行準備一個資料夾（本機預設 `data/law_wiki/`，或用環境變數 `LAW_WIKI_DIR` 指定），格式如下：
+④ 查閱的法規 wiki 沒有放在 repo 裡：Colab 版從 Google Drive 讀取；本機執行時放在 `data/law_wiki/`，或用環境變數 `LAW_WIKI_DIR` 指定。格式如下：
 
 ```
 law_wiki/
@@ -73,39 +75,26 @@ law_wiki/
 - 引用格式＝`<法規>_原文#<段落標題>`，例如 `廢棄物清理法_原文#第39條`；⑥ 會核對引用的段落確實存在
 - 檔名為 `CLAUDE`、`log`、`_tags` 的頁面與 `_build/` 資料夾會被略過（給維護者用）
 
-## 本機執行
+## 本機執行（不用 Colab 時）
 
 需求：Python 3.12、R 4.5、PostgreSQL 18＋pgvector。
 
 ```bash
 pip install -r requirements.txt
 # 根目錄 .env（不進版本控制）：DATABASE_URL=postgresql://帳號:密碼@localhost:5432/industrial_symbiosis
-# 本機開發可另放 OPENROUTER_API_KEY、TAVILY_API_KEY，前端設 REQUIRE_USER_KEYS=false 即不必登入
+# 同一個 .env 放 OPENROUTER_API_KEY、TAVILY_API_KEY
 python db_setup/init_db.py
 
 cd backend && python -m uvicorn main:app --loop core.pg_client:new_event_loop
-cd frontend && Rscript -e "shiny::runApp('app.R')"
+cd frontend && python gradio_app.py                      # Gradio 介面（http://localhost:7860）
+# 或 R Shiny 介面：REQUIRE_USER_KEYS=false Rscript -e "shiny::runApp('app.R')"
 ```
 
-R 套件：shiny、bslib、jsonlite、httr2、shinychat、commonmark（版本見 `frontend/Dockerfile`）。
+R Shiny 版需要的 R 套件：shiny 1.14.0、bslib 0.11.0、jsonlite 2.0.0、httr2 1.3.0、shinychat 0.4.0、commonmark 2.0.0。
+Shiny 版也支援使用者用 OpenRouter 帳號登入、自帶金鑰（後端設 `REQUIRE_USER_KEYS=true` 時每次請求都要帶金鑰，見 `backend/core/user_keys.py`），供日後架在網路上使用。
 
 單元測試（免費，不呼叫 LLM）：
 
 ```bash
 cd eval && python -m unittest discover -s tests
 ```
-
-## 部署到雲端主機（Docker）
-
-1. 準備一台 Linux 主機（安裝 Docker 與 Docker Compose）與一個網域，DNS 指到這台主機；開放 80、443 埠
-2. 把法規 wiki 資料夾傳到主機（例如 `/srv/law_wiki`）
-3. 在專案根目錄：
-
-```bash
-cp deploy/.env.example deploy/.env    # 填網域、資料庫密碼、法規 wiki 路徑（不填任何 API 金鑰）
-docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
-```
-
-Caddy 會自動申請 HTTPS 憑證（OpenRouter 登入的回呼網址必須是 https）。對外只開 Caddy；後端與資料庫只在內部網路。網址不公開時，只有拿到網址的人能使用，頁面也請搜尋引擎不要收錄。
-
-執行紀錄（`result.json`、`trace.json`）存在 Docker volume `runs`，含業者輸入的資料，請勿對外開放；流程存檔可用 `db_setup/cleanup_checkpoints.py` 清理。
