@@ -31,7 +31,7 @@
 
 [用 Colab 打開筆記本](https://colab.research.google.com/github/p56141140-design/-industrial-symbiosis-agent/blob/main/colab/run_in_colab.ipynb)（`colab/run_in_colab.ipynb`），由上到下依序執行即可：筆記本會下載程式碼（含法規 wiki）、安裝 PostgreSQL＋pgvector 與中文字型、啟動後端，最後在筆記本裡顯示網頁介面。第一次執行時 Colab 會提醒筆記本不是 Google 提供的，選「仍要執行」。
 
-需要準備 **OpenRouter 金鑰**與 **Tavily 金鑰**：費用由您自己的帳號支付；在筆記本裡以隱藏輸入貼上，不會顯示也不會存檔。
+需要準備 **OpenRouter 金鑰**與 **Tavily 金鑰**：費用由您自己的帳號支付。建議存在 Colab 的「密鑰」（左側欄 🔑，名稱 `OPENROUTER_API_KEY`、`TAVILY_API_KEY`，打開筆記本存取權），只存在您的 Google 帳號、不會隨筆記本分享；沒有設定時筆記本會請您以隱藏輸入貼上，不會顯示也不會存檔。
 
 網頁介面預設不產生公開網址（拿到網址的人都能使用、花的是您的金鑰），需要時把筆記本最後一格的 `SHARE` 改成 `True`。
 
