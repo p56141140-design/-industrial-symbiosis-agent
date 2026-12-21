@@ -23,3 +23,6 @@ httpx==0.28.1
 fpdf2==2.9.0
 fonttools==4.69.1
 pillow==12.3.0
+
+# Colab 版的網頁介面（frontend/gradio_app.py）
+gradio==6.34.0
