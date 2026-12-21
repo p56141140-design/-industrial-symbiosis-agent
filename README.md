@@ -29,11 +29,9 @@
 
 ## 在 Google Colab 執行（建議）
 
-用 Colab 打開 [`colab/run_in_colab.ipynb`](colab/run_in_colab.ipynb)，由上到下依序執行即可：筆記本會下載程式碼、安裝 PostgreSQL＋pgvector 與中文字型、連接 Google Drive 上的法規 wiki、啟動後端，最後在筆記本裡顯示網頁介面。
+[用 Colab 打開筆記本](https://colab.research.google.com/github/p56141140-design/-industrial-symbiosis-agent/blob/main/colab/run_in_colab.ipynb)（`colab/run_in_colab.ipynb`），由上到下依序執行即可：筆記本會下載程式碼（含法規 wiki）、安裝 PostgreSQL＋pgvector 與中文字型、啟動後端，最後在筆記本裡顯示網頁介面。第一次執行時 Colab 會提醒筆記本不是 Google 提供的，選「仍要執行」。
 
-需要準備：
-- **OpenRouter 金鑰**與 **Tavily 金鑰**：費用由您自己的帳號支付；在筆記本裡以隱藏輸入貼上，不會顯示也不會存檔
-- **法規 wiki**：取得分享的 Google Drive 資料夾 `law_wiki` 後，「新增捷徑」到「我的雲端硬碟」
+需要準備 **OpenRouter 金鑰**與 **Tavily 金鑰**：費用由您自己的帳號支付；在筆記本裡以隱藏輸入貼上，不會顯示也不會存檔。
 
 網頁介面預設不產生公開網址（拿到網址的人都能使用、花的是您的金鑰），需要時把筆記本最後一格的 `SHARE` 改成 `True`。
 
@@ -57,9 +55,9 @@ db_setup/                        建立 PostgreSQL 資料表
 eval/tests/                      單元測試（不呼叫 LLM、不連網）
 ```
 
-## 法規 wiki（不在本 repo，需自備）
+## 法規 wiki（`data/law_wiki/`）
 
-④ 查閱的法規 wiki 沒有放在 repo 裡：Colab 版從 Google Drive 讀取；本機執行時放在 `data/law_wiki/`，或用環境變數 `LAW_WIKI_DIR` 指定。格式如下：
+④ 查閱的法規 wiki 放在 `data/law_wiki/`（可用環境變數 `LAW_WIKI_DIR` 改成其他資料夾；維護規則見其中的 `CLAUDE.md`）。格式如下：
 
 ```
 law_wiki/

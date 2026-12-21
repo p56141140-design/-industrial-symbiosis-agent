@@ -35,10 +35,8 @@ data/law_wiki/_build/
 # 不公開（公開的 GitHub repo 不放；檔案留在本機）
 # 論文規劃、建置紀錄、文獻回顧、實作計畫：論文用的文件
 docs/
-# 給 Claude 的工作規則（內含論文規劃）
-CLAUDE.md
-# 法規 wiki：不公開，部署時另外傳到主機（LAW_WIKI_DIR）
-data/law_wiki/
+# 給 Claude 的工作規則（內含論文規劃）；只限根目錄，法規 wiki 的 CLAUDE.md（wiki 的維護規則）公開
+/CLAUDE.md
 # 論文時期的 IWMS 資料處理程式（已移除，防止誤加）
 db_setup/iwms/
 # 本機的工作檔
